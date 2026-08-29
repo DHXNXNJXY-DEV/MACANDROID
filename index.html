@@ -3,7 +3,23 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>macOS Web Display Fix</title>
+  <title>macOS Web Display (No Fullscreen)</title>
+  <script>
+    // 1. Intercept and block Fullscreen API calls before the page/iframe loads
+    const blockFullscreen = function() {
+      return Promise.reject(new Error("Fullscreen is blocked by wrapper."));
+    };
+
+    Element.prototype.requestFullscreen = blockFullscreen;
+    Element.prototype.webkitRequestFullscreen = blockFullscreen;
+    Element.prototype.mozRequestFullScreen = blockFullscreen;
+    Element.prototype.msRequestFullscreen = blockFullscreen;
+
+    Document.prototype.requestFullscreen = blockFullscreen;
+    Document.prototype.webkitRequestFullscreen = blockFullscreen;
+    Document.prototype.mozRequestFullScreen = blockFullscreen;
+    Document.prototype.msRequestFullscreen = blockFullscreen;
+  </script>
   <style>
     * {
       box-sizing: border-box;
@@ -24,7 +40,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
-    /* Fixed Desktop Scaler Canvas */
+    /* Fixed Scaler Canvas */
     #desktop-viewport {
       position: relative;
       background: #111;
@@ -53,38 +69,7 @@
       filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
     }
 
-    /* First-Touch Fullscreen Activator Overlay */
-    #fullscreen-activator {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      background: rgba(0, 0, 0, 0.85);
-      z-index: 2000000;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      align-items: center;
-      color: #fff;
-      cursor: pointer;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      text-align: center;
-      padding: 20px;
-    }
-
-    #fullscreen-activator h2 {
-      font-size: 22px;
-      margin-bottom: 8px;
-    }
-
-    #fullscreen-activator p {
-      font-size: 14px;
-      color: #aaa;
-    }
-
-    /* Top-Right Resolution Selector Toolbar */
+    /* Resolution Selector Bar */
     #resolution-bar {
       position: fixed;
       top: 14px;
@@ -110,18 +95,11 @@
 </head>
 <body>
 
-  <!-- One-Touch Fullscreen Trigger Layer -->
-  <div id="fullscreen-activator">
-    <h2>Tap Anywhere to Launch</h2>
-    <p>Automatically enters full-screen & enables mouse pointer</p>
-  </div>
-
-  <!-- Viewport Frame -->
   <div id="desktop-viewport">
     <iframe 
       id="target-site" 
       src="https://macx-ruddy.vercel.app/" 
-      allow="fullscreen; clipboard-read; clipboard-write">
+      allow="clipboard-read; clipboard-write">
     </iframe>
 
     <div id="mac-cursor">
@@ -131,7 +109,6 @@
     </div>
   </div>
 
-  <!-- Resolution Bar -->
   <div id="resolution-bar">
     <select id="res-selector" class="hud-select">
       <option value="1920x1080" selected>1920 × 1080 (FHD 16:9)</option>
@@ -146,36 +123,11 @@
     const viewport = document.getElementById('desktop-viewport');
     const cursor = document.getElementById('mac-cursor');
     const resSelector = document.getElementById('res-selector');
-    const activator = document.getElementById('fullscreen-activator');
 
     let baseWidth = 1920;
     let baseHeight = 1080;
     let isFillMode = false;
     let scale = 1;
-
-    // Trigger Fullscreen & Remove Overlay on First Touch
-    function activateFullScreen() {
-      const el = document.documentElement;
-      const requestFS = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
-
-      if (requestFS) {
-        requestFS.call(el).catch(() => {});
-      }
-
-      // Lock Screen to Landscape if supported on Android
-      if (screen.orientation && screen.orientation.lock) {
-        screen.orientation.lock('landscape').catch(() => {});
-      }
-
-      activator.style.display = 'none';
-
-      // Recompute dimensions after browser bars hide
-      setTimeout(updateDimensions, 150);
-      setTimeout(updateDimensions, 400);
-    }
-
-    activator.addEventListener('click', activateFullScreen);
-    activator.addEventListener('touchstart', activateFullScreen, { passive: true });
 
     // Handle Resolution Calculations
     function updateDimensions() {
@@ -210,7 +162,6 @@
     resSelector.addEventListener('change', updateDimensions);
     window.addEventListener('resize', updateDimensions);
     window.addEventListener('orientationchange', updateDimensions);
-    document.addEventListener('fullscreenchange', updateDimensions);
     updateDimensions();
 
     // Map Cursor Tracking across Scaled Canvas
