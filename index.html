@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>macOS Web Display Fix</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      background: #000;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Fixed Desktop Scaler Canvas */
+    #desktop-viewport {
+      position: relative;
+      background: #111;
+      transform-origin: center center;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    #target-site {
+      width: 100%;
+      height: 100%;
+      border: none;
+      display: block;
+    }
+
+    /* Virtual Cursor */
+    #mac-cursor {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 24px;
+      height: 24px;
+      pointer-events: none;
+      z-index: 999999;
+      transform: translate3d(0, 0, 0);
+      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
+    }
+
+    /* Top-Right Resolution Selector Toolbar */
+    #resolution-bar {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      display: flex;
+      gap: 8px;
+      z-index: 1000000;
+    }
+
+    .hud-select, .hud-btn {
+      background: rgba(30, 30, 35, 0.85);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      outline: none;
+    }
+
+    .hud-btn:active {
+      background: rgba(255, 255, 255, 0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Viewport Frame -->
+  <div id="desktop-viewport">
+    <iframe 
+      id="target-site" 
+      src="https://macx-ruddy.vercel.app/" 
+      allow="fullscreen; clipboard-read; clipboard-write">
+    </iframe>
+
+    <div id="mac-cursor">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+        <path d="M4 1L20 13L11.5 14.5L8.5 22.5L4 1Z" fill="#FFFFFF" stroke="#000000" stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <!-- Resolution Bar -->
+  <div id="resolution-bar">
+    <select id="res-selector" class="hud-select">
+      <option value="1920x1080" selected>1920 × 1080 (FHD 16:9)</option>
+      <option value="1366x768">1366 × 768 (HD 16:9)</option>
+      <option value="1280x800">1280 × 800 (16:10)</option>
+      <option value="1280x720">1280 × 720 (720p)</option>
+      <option value="fill">Fill Screen (Match Phone)</option>
+    </select>
+    <button class="hud-btn" id="btn-fullscreen">⛶ Fullscreen</button>
+  </div>
+
+  <script>
+    const viewport = document.getElementById('desktop-viewport');
+    const iframe = document.getElementById('target-site');
+    const cursor = document.getElementById('mac-cursor');
+    const resSelector = document.getElementById('res-selector');
+    const fullscreenBtn = document.getElementById('btn-fullscreen');
+
+    let baseWidth = 1920;
+    let baseHeight = 1080;
+    let isFillMode = false;
+    let scale = 1;
+
+    // Apply & Scale Resolution
+    function updateDimensions() {
+      const mode = resSelector.value;
+
+      if (mode === 'fill') {
+        isFillMode = true;
+        baseWidth = window.innerWidth;
+        baseHeight = window.innerHeight;
+        scale = 1;
+        viewport.style.width = `${baseWidth}px`;
+        viewport.style.height = `${baseHeight}px`;
+        viewport.style.transform = `none`;
+        return;
+      }
+
+      isFillMode = false;
+      const [w, h] = mode.split('x').map(Number);
+      baseWidth = w;
+      baseHeight = h;
+
+      viewport.style.width = `${baseWidth}px`;
+      viewport.style.height = `${baseHeight}px`;
+
+      const scaleX = window.innerWidth / baseWidth;
+      const scaleY = window.innerHeight / baseHeight;
+      scale = Math.min(scaleX, scaleY);
+
+      viewport.style.transform = `scale(${scale})`;
+    }
+
+    resSelector.addEventListener('change', updateDimensions);
+    window.addEventListener('resize', updateDimensions);
+    window.addEventListener('orientationchange', updateDimensions);
+    updateDimensions();
+
+    // Track Cursor Position
+    function setCursorPosition(clientX, clientY) {
+      const rect = viewport.getBoundingClientRect();
+      const x = (clientX - rect.left) / scale;
+      const y = (clientY - rect.top) / scale;
+
+      const clampedX = Math.max(0, Math.min(baseWidth, x));
+      const clampedY = Math.max(0, Math.min(baseHeight, y));
+
+      cursor.style.transform = `translate3d(${clampedX}px, ${clampedY}px, 0)`;
+    }
+
+    window.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      setCursorPosition(t.clientX, t.clientY);
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      setCursorPosition(t.clientX, t.clientY);
+    }, { passive: true });
+
+    // Fullscreen Toggle
+    fullscreenBtn.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+  </script>
+</body>
+</html>
