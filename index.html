@@ -40,7 +40,7 @@
       display: block;
     }
 
-    /* Virtual Cursor */
+    /* Virtual macOS Cursor */
     #mac-cursor {
       position: absolute;
       top: 0;
@@ -53,6 +53,37 @@
       filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6));
     }
 
+    /* First-Touch Fullscreen Activator Overlay */
+    #fullscreen-activator {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.85);
+      z-index: 2000000;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      color: #fff;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      text-align: center;
+      padding: 20px;
+    }
+
+    #fullscreen-activator h2 {
+      font-size: 22px;
+      margin-bottom: 8px;
+    }
+
+    #fullscreen-activator p {
+      font-size: 14px;
+      color: #aaa;
+    }
+
     /* Top-Right Resolution Selector Toolbar */
     #resolution-bar {
       position: fixed;
@@ -63,7 +94,7 @@
       z-index: 1000000;
     }
 
-    .hud-select, .hud-btn {
+    .hud-select {
       background: rgba(30, 30, 35, 0.85);
       color: #fff;
       border: 1px solid rgba(255, 255, 255, 0.3);
@@ -75,13 +106,15 @@
       -webkit-backdrop-filter: blur(10px);
       outline: none;
     }
-
-    .hud-btn:active {
-      background: rgba(255, 255, 255, 0.2);
-    }
   </style>
 </head>
 <body>
+
+  <!-- One-Touch Fullscreen Trigger Layer -->
+  <div id="fullscreen-activator">
+    <h2>Tap Anywhere to Launch</h2>
+    <p>Automatically enters full-screen & enables mouse pointer</p>
+  </div>
 
   <!-- Viewport Frame -->
   <div id="desktop-viewport">
@@ -107,22 +140,44 @@
       <option value="1280x720">1280 × 720 (720p)</option>
       <option value="fill">Fill Screen (Match Phone)</option>
     </select>
-    <button class="hud-btn" id="btn-fullscreen">⛶ Fullscreen</button>
   </div>
 
   <script>
     const viewport = document.getElementById('desktop-viewport');
-    const iframe = document.getElementById('target-site');
     const cursor = document.getElementById('mac-cursor');
     const resSelector = document.getElementById('res-selector');
-    const fullscreenBtn = document.getElementById('btn-fullscreen');
+    const activator = document.getElementById('fullscreen-activator');
 
     let baseWidth = 1920;
     let baseHeight = 1080;
     let isFillMode = false;
     let scale = 1;
 
-    // Apply & Scale Resolution
+    // Trigger Fullscreen & Remove Overlay on First Touch
+    function activateFullScreen() {
+      const el = document.documentElement;
+      const requestFS = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen || el.msRequestFullscreen;
+
+      if (requestFS) {
+        requestFS.call(el).catch(() => {});
+      }
+
+      // Lock Screen to Landscape if supported on Android
+      if (screen.orientation && screen.orientation.lock) {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+
+      activator.style.display = 'none';
+
+      // Recompute dimensions after browser bars hide
+      setTimeout(updateDimensions, 150);
+      setTimeout(updateDimensions, 400);
+    }
+
+    activator.addEventListener('click', activateFullScreen);
+    activator.addEventListener('touchstart', activateFullScreen, { passive: true });
+
+    // Handle Resolution Calculations
     function updateDimensions() {
       const mode = resSelector.value;
 
@@ -155,9 +210,10 @@
     resSelector.addEventListener('change', updateDimensions);
     window.addEventListener('resize', updateDimensions);
     window.addEventListener('orientationchange', updateDimensions);
+    document.addEventListener('fullscreenchange', updateDimensions);
     updateDimensions();
 
-    // Track Cursor Position
+    // Map Cursor Tracking across Scaled Canvas
     function setCursorPosition(clientX, clientY) {
       const rect = viewport.getBoundingClientRect();
       const x = (clientX - rect.left) / scale;
@@ -178,15 +234,6 @@
       const t = e.touches[0];
       setCursorPosition(t.clientX, t.clientY);
     }, { passive: true });
-
-    // Fullscreen Toggle
-    fullscreenBtn.addEventListener('click', () => {
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
-      } else {
-        document.exitFullscreen().catch(() => {});
-      }
-    });
   </script>
 </body>
 </html>
